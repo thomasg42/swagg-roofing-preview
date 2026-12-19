@@ -145,12 +145,50 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
 .static .hero h1,.static .hero p.lead{margin-left:0}
 }
 .static .card{opacity:1;transform:none}
-.mobile-motion .hero{height:245svh}
-.mobile-motion .hero .stage{position:sticky;height:100lvh;min-height:100svh}
+.mobile-motion .hero{height:calc(100lvh + 58svh)}
+.mobile-motion .stage{position:sticky;top:0;height:100lvh}
+.mobile-motion .hero .stage{height:100lvh}
 .mobile-motion .cue{bottom:calc(100lvh - 96svh)}
-.mobile-motion .photo-frame{overflow:hidden}
-.mobile-motion .scene img.bg{will-change:auto}
-.mobile-motion .piece{transform:translate(-50%,calc(-50% + var(--lift) * var(--spread,1)))}
+.mobile-motion .scene{height:calc(100lvh + 40svh)}
+.mobile-motion .photo-frame{position:absolute;inset:0;overflow:hidden}
+@media(orientation:portrait){
+.mobile-motion .photo-frame{bottom:25svh}
+.mobile-motion .scene .tint{background:linear-gradient(transparent 30%,#101e26 75%)}
+.mobile-motion .scene .words{bottom:calc(100lvh - 96svh)}
+}
+@media(max-height:690px) and (orientation:portrait){
+.mobile-motion .xray-head .chip{display:none}
+.mobile-motion .xray-head h2{font-size:1.35rem}
+}
+.mobile-motion .scene img.bg{height:100%;object-fit:cover;will-change:auto}
+.mobile-motion .scene .tint{display:block;background:linear-gradient(transparent 22%,#06101866 44%,#061018ed 78%)}
+.mobile-motion .scene .words{position:absolute;bottom:calc(100lvh - 96svh);padding:0 6vw}
+.mobile-motion .scene h2{font-size:clamp(1.65rem,7vw,3rem)}
+.mobile-motion .xray{height:calc(100lvh + 138svh)}
+.mobile-motion .xray .stage{display:block;padding:calc(80px + env(safe-area-inset-top)) 14px 0}
+.mobile-motion .xray-head:after,.mobile-motion .roof-controls{display:none}
+.mobile-motion .xray-head h2{font-size:clamp(1.5rem,7vw,2.6rem)}
+.mobile-motion .stack{position:absolute;top:60svh;left:4%;width:min(55%,44svh);max-width:none;margin:0;transform:translateY(-50%)}
+.mobile-motion .piece,.mobile-motion .piece.selected{opacity:1;filter:drop-shadow(0 6px 5px #0006);z-index:auto}
+.mobile-motion .tag,.mobile-motion .tag.selected{display:block;top:50%;left:106%;width:63%;padding:0 0 0 7px}
+.mobile-motion .tag b{font-size:clamp(.81rem,3.5vw,1.1rem);line-height:1.1}
+.mobile-motion .tag span{display:none}
+.mobile-motion .tag:before{display:block;width:6vw}
+@media(min-height:720px) and (min-width:375px) and (orientation:portrait){
+.mobile-motion .stack.details .tag span{display:block;font-size:.79rem;line-height:1.18;margin-top:3px}
+}
+@media(orientation:portrait){
+.mobile-motion .stack{left:max(4%,calc(50% - 36svh))}
+}
+@media(orientation:landscape){
+.mobile-motion .stack{left:10%;top:58svh;width:min(43svh,30vw)}
+.mobile-motion .xray-head{position:absolute;left:62%;right:3%;top:44svh}
+.mobile-motion .scene .words{max-width:76%;bottom:4svh}
+.mobile-motion .scene .words p{margin-top:4px}
+.mobile-motion .scene .tint{background:linear-gradient(90deg,#061018ed,transparent)}
+.mobile-motion .scene h2{font-size:1.5rem}
+.mobile-motion .tag b{font-size:.78rem}
+}
 @media(max-height:620px){.mobile-motion .cue{display:none}}
 @media(prefers-reduced-motion:reduce){.cue::after{animation:none}}
 @media (max-width:900px){.cta{grid-template-columns:1fr}form{grid-template-columns:1fr}}
@@ -366,29 +404,55 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
       document.querySelectorAll('.hero-copy,.cue,.piece,.tag,.xray-head,.words,.bg').forEach(function(el){
         el.style.transform='';el.style.opacity='';
       });
-      lastProgress=-1;
+      stack.style.transform='';
+      lastProgress=-1;lastOpen=null;
     }
     if(still){paintHero(0);return;}
     if(window.visualViewport && visualViewport.scale>1.01)return;
-    var vh=window.innerHeight,p=ease(prog(hero));
+    var vh=window.innerHeight,p;
+    var resting=[.095,.05,.022,-.012,-.047,-.105];
     if(phone){
+      // Use stable layout heights so collapsing browser bars cannot change progress.
       var stage=canvas.clientHeight;
-      p=ease(band(-hero.getBoundingClientRect().top/Math.max(1,hero.offsetHeight-stage),0,1));
+      function progress(section){
+        return band(-section.getBoundingClientRect().top,0,Math.max(1,section.offsetHeight-stage));
+      }
+      var travel=progress(hero);
+      p=travel*(1.35-.35*travel);
       paintHero(p);
       copy.style.transform='translateY('+(-p*stage*.26)+'px)';
       copy.style.opacity=String(1-band(p,.08,.48));
       cue.style.opacity=String(1-band(p,0,.1));
-      photos.forEach(function(el){
-        var rect=el.getBoundingClientRect();
-        if(rect.bottom<0||rect.top>vh)return;
-        var q=band(vh-rect.top,0,vh+rect.height);
-        el.firstChild.style.transform='scale('+(1.18-.16*q)+') translateY('+((q-.5)*6)+'%)';
+      photos.forEach(function(el,i){
+        var q=progress(scenes[i]);
+        var scale='scale('+(1.18-.16*q)+')';
+        if(el.firstChild.style.transform!==scale)el.firstChild.style.transform=scale;
       });
-      var top=stack.getBoundingClientRect().top;
-      if(top<vh&&top>-stack.offsetHeight)
-        stack.style.setProperty('--spread',1-.62*ease(band(top,vh*.36,vh*.98)));
+      var phase=progress(xray);
+      var open=ease(band(phase,0,.41))*(1-ease(band(phase,.68,1)));
+      if(open!==lastOpen){
+        lastOpen=open;
+        var width=stack.offsetWidth;
+        var portrait=xray.clientWidth<=stage;
+        var step=Math.min(width*.43,stage*.105);
+        if(open===0||!stack.dataset.checked){
+          stack.classList.add('details');
+          if(tags.some(function(tag){return tag.offsetHeight>step-6;}))stack.classList.remove('details');
+          stack.dataset.checked='yes';
+        }
+        var shift=(xray.clientWidth*(portrait ? .5 : .31)-stack.offsetLeft-width/2)*(1-open);
+        var size=1+(portrait ? .5 : .18)*(1-open);
+        stack.style.transform='translate('+shift+'px,-50%) scale('+size+')';
+        pieces.forEach(function(piece,i){
+          var y=(2.5-i)*step;
+          piece.style.transform='translate(-50%,-50%) translateY('+(y*open+width*resting[i]*(1-open))+'px) rotateX('+(open*6)+'deg)';
+          tags[i].style.transform='translateY(calc(-50% + '+y+'px))';
+          tags[i].style.opacity=String(band(open,.48,.93));
+        });
+      }
       return;
     }
+    p=ease(prog(hero));
     paintHero(p);
     copy.style.transform='translateY('+(-p*28)+'vh)';copy.style.opacity=String(1-band(p,.15,.55));
     cue.style.opacity=String(1-band(p,0,.1));
@@ -402,7 +466,7 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
     // The cropped rafters are taller than the shingles. Set the resting
     // offsets relative to the roof width, then ease into the labeled positions.
     var roofWidth=pieces[0].offsetWidth;
-    var resting=[.095,.05,.022,-.012,-.047,-.105];
+    // Resting offsets are shared with the phone animation.
     pieces.forEach(function(el,i){var y=(i-(n-1)/2)*-gap*e+(1-e)*roofWidth*resting[i];
       el.style.transform='translate(-50%,-50%) translateY('+y+'px) rotateX('+(e*6)+'deg)';});
     tags.forEach(function(el,i){var y=(i-(n-1)/2)*-gap*e,show=band(e,.35+i*.08,.6+i*.07);
@@ -412,8 +476,9 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
   var ticking=false;
   function req(){if(!ticking){ticking=true;requestAnimationFrame(frame);}}
   window.addEventListener('scroll',req,{passive:true});
-  window.addEventListener('resize',req);
   if(window.visualViewport)visualViewport.addEventListener('resize',req);
+  var lastOpen;
+  window.addEventListener('resize',function(){lastOpen=null;delete stack.dataset.checked;req();});
   frame();
 })();
 </script>
