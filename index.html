@@ -191,6 +191,37 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
 }
 @media(max-height:620px){.mobile-motion .cue{display:none}}
 @media(prefers-reduced-motion:reduce){.cue::after{animation:none}}
+/* Mobile only. Reveal all decoded plates together. Native scroll timing keeps
+   the camera on the finger even while the main thread is busy. */
+.hero .pine-right,.mobile-motion .hero.ready canvas{display:none}
+.mobile-motion .hero.ready .layer{visibility:visible}
+.mobile-motion .hero.ready .stage{isolation:isolate}
+.mobile-motion .hero .ground{transform-origin:center bottom}
+.mobile-motion .hero [data-k=mtn]{--end:translateY(6%) scale(1.04)}
+.mobile-motion .hero [data-k=hills]{--end:scale(1.10)}
+.mobile-motion .hero [data-k=forest]{--end:scale(1.22)}
+.mobile-motion .hero [data-k=house]{--end:scale(1.55)}
+.mobile-motion .hero [data-k=snow]{--end:translateY(40%) scale(1.8)}
+.mobile-motion .hero [data-k=pines]{--end:scale(2.6)}
+@media(orientation:portrait){
+  .mobile-motion .hero [data-k=pines]{width:60%;object-position:calc(25% + 6vw) center;transform-origin:left center;--end:translateX(-140%) scale(1.45)}
+  .mobile-motion .hero .pine-right[data-side]{display:block;width:60%;left:auto;object-position:calc(75% - 6vw) center;transform-origin:right center;--end:translateX(140%) scale(1.45)}
+}
+@keyframes fly-through{from{transform:translateY(0) scale(1)}to{transform:var(--end)}}
+@keyframes lift-title{0%,6%{opacity:1;transform:translateY(0)}43%,100%{opacity:0;transform:translateY(-18lvh)}}
+@keyframes fade-cue{0%{opacity:1}10%,100%{opacity:0}}
+.mobile-motion .hero.ready :is(.layer:not([data-k=sky]),.hero-copy,.cue){
+  will-change:transform,opacity;
+  animation:var(--shot,fly-through) 1s linear var(--scrub,0s) both paused;
+}
+.mobile-motion .hero-copy{--shot:lift-title}
+.mobile-motion .cue{--shot:fade-cue}
+@supports (animation-timeline:scroll(root)) and (animation-range:0px 76svh){
+  .mobile-motion .hero.ready :is(.layer:not([data-k=sky]),.hero-copy,.cue){
+    animation-duration:auto;animation-play-state:running;
+    animation-timeline:scroll(root);animation-range:0px 76svh;
+  }
+}
 @media (max-width:900px){.cta{grid-template-columns:1fr}form{grid-template-columns:1fr}}
 </style>
 </head>
@@ -321,6 +352,12 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
   var hero=document.querySelector('.hero'),canvas=hero.querySelector('canvas');
   var ctx=canvas.getContext('2d',{alpha:false}),layers=Array.from(hero.querySelectorAll('.layer'));
   var loaded=false,lastProgress=-1;
+  var nativeHero=CSS.supports('animation-timeline:scroll(root)')&&CSS.supports('animation-range:0px 76svh');
+  var rightPine=layers[5].cloneNode();
+  rightPine.classList.add('pine-right');
+  rightPine.removeAttribute('data-k');
+  rightPine.setAttribute('data-side','right');
+  layers[5].after(rightPine);
   function paintHero(p){
     if(!loaded)return;
     // Keep the seven-pass phone composite under 720k pixels, including on high-DPI screens.
@@ -350,7 +387,7 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
     hero.classList.add('ready');
   }
   if(ctx&&layers.every(function(img){return img.decode;})){
-    Promise.all(layers.map(function(img){return img.decode();})).then(function(){
+    Promise.all(layers.map(function(img){return img.decode();}).concat(rightPine.decode())).then(function(){
       loaded=true;
       frame();
       canvas.addEventListener('contextrestored',function(){lastProgress=-1;req();});
@@ -395,19 +432,7 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
     var img=scene.querySelector('.bg'),clip=document.createElement('div');
     clip.className='photo-frame';img.before(clip);clip.append(img);return clip;
   });
-  var cameraTime=0;
-  function cameraProgress(target,now){
-    var dt=Math.min(22,Math.max(1,now-cameraTime));
-    cameraTime=now;
-    if(lastProgress<0)return target;
-    var delta=target-lastProgress;
-    if(Math.abs(delta)<.002)return target;
-    // Limit only the camera's travel per frame. Never delay or intercept a swipe.
-    var step=Math.min(dt*.007,Math.abs(delta)*(1-Math.exp(-dt/12)));
-    req();
-    return lastProgress+Math.sign(delta)*step;
-  }
-  function frame(now){
+  function frame(){
     ticking=false;
     still=motion.matches;
     var phone=window.innerWidth<900,mode=still?'reduced':phone?'mobile-motion':'desktop';
@@ -427,18 +452,16 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
     var resting=[.095,.05,.022,-.012,-.047,-.105];
     if(phone){
       // Use stable layout heights so collapsing browser bars cannot change progress.
-      var stage=canvas.clientHeight;
+      var stage=canvas.parentElement.clientHeight;
       function progress(section){
         return band(-section.getBoundingClientRect().top,0,Math.max(1,section.offsetHeight-stage));
       }
-      var travel=progress(hero);
-      // Ease into and out of the pinned shot, including when the scroll position jumps.
-      var target=travel*(.65+travel*(1.05-.70*travel));
-      p=cameraProgress(target,now??performance.now());
-      paintHero(p);
-      copy.style.transform='translateY('+(-p*stage*.26)+'px)';
-      copy.style.opacity=String(1-band(p,.08,.48));
-      cue.style.opacity=String(1-band(p,0,.1));
+      if(loaded)hero.classList.add('ready');
+      if(!nativeHero){
+        var distance=(hero.offsetHeight-stage)*76/58;
+        var fraction=band(-hero.getBoundingClientRect().top,0,Math.max(1,distance));
+        hero.style.setProperty('--scrub',-fraction+'s');
+      }
       photos.forEach(function(el,i){
         var q=progress(scenes[i]);
         var scale='scale('+(1.18-.16*q)+')';
