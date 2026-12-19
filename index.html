@@ -291,7 +291,11 @@ footer{padding:28px max(24px,6vw) calc(28px + env(safe-area-inset-bottom));font-
 
     var x=prog(xray),e=ease(band(x,.12,.7)),gap=Math.min(vh*.085,74),n=pieces.length;
     head.style.opacity=String(1-band(x,.72,.9)*.6);
-    pieces.forEach(function(el,i){var y=(i-(n-1)/2)*-gap*e+(1-e)*(-i*4);
+    // The cropped rafters are taller than the shingles. Set the resting
+    // offsets relative to the roof width, then ease into the labeled positions.
+    var roofWidth=pieces[0].offsetWidth;
+    var resting=[.095,.05,.022,-.012,-.047,-.105];
+    pieces.forEach(function(el,i){var y=(i-(n-1)/2)*-gap*e+(1-e)*roofWidth*resting[i];
       el.style.transform='translate(-50%,-50%) translateY('+y+'px) rotateX('+(e*6)+'deg)';});
     tags.forEach(function(el,i){var y=(i-(n-1)/2)*-gap*e,show=band(e,.35+i*.08,.6+i*.07);
       el.style.opacity=String(show);el.style.transform='translateY(calc(-50% + '+y+'px)) translateX('+((1-show)*20)+'px)';});
