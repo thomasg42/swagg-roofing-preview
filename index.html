@@ -323,7 +323,9 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
   var loaded=false,lastProgress=-1;
   function paintHero(p){
     if(!loaded)return;
-    var ratio=Math.min(window.devicePixelRatio||1,1.5,2048/Math.max(canvas.clientWidth,canvas.clientHeight));
+    // Keep the seven-pass phone composite under 720k pixels, including on high-DPI screens.
+    var mobileCap=window.innerWidth<900 ? Math.sqrt(720000/(canvas.clientWidth*canvas.clientHeight)) : 1.5;
+    var ratio=Math.min(window.devicePixelRatio||1,1.5,mobileCap,2048/Math.max(canvas.clientWidth,canvas.clientHeight));
     var w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio);
     if(!w||!h)return;
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -393,7 +395,19 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
     var img=scene.querySelector('.bg'),clip=document.createElement('div');
     clip.className='photo-frame';img.before(clip);clip.append(img);return clip;
   });
-  function frame(){
+  var cameraTime=0;
+  function cameraProgress(target,now){
+    var dt=Math.min(22,Math.max(1,now-cameraTime));
+    cameraTime=now;
+    if(lastProgress<0)return target;
+    var delta=target-lastProgress;
+    if(Math.abs(delta)<.002)return target;
+    // Limit only the camera's travel per frame. Never delay or intercept a swipe.
+    var step=Math.min(dt*.007,Math.abs(delta)*(1-Math.exp(-dt/12)));
+    req();
+    return lastProgress+Math.sign(delta)*step;
+  }
+  function frame(now){
     ticking=false;
     still=motion.matches;
     var phone=window.innerWidth<900,mode=still?'reduced':phone?'mobile-motion':'desktop';
@@ -418,7 +432,9 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
         return band(-section.getBoundingClientRect().top,0,Math.max(1,section.offsetHeight-stage));
       }
       var travel=progress(hero);
-      p=travel*(1.35-.35*travel);
+      // Ease into and out of the pinned shot, including when the scroll position jumps.
+      var target=travel*(.65+travel*(1.05-.70*travel));
+      p=cameraProgress(target,now??performance.now());
       paintHero(p);
       copy.style.transform='translateY('+(-p*stage*.26)+'px)';
       copy.style.opacity=String(1-band(p,.08,.48));
