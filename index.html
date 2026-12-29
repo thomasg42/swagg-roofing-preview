@@ -196,7 +196,9 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
 /* Mobile only. Reveal all decoded plates together. Native scroll timing keeps
    the camera on the finger even while the main thread is busy. */
 .hero .pine-right,.mobile-motion .hero.ready canvas{display:none}
-.mobile-motion .hero.ready .layer{visibility:visible}
+/* The layers wait see-through and fade in over the first picture, so the finished picture never blinks. */
+.mobile-motion .hero.composing .layer{visibility:visible;opacity:0;will-change:transform,opacity;transition:opacity .6s ease}
+.mobile-motion .hero.ready .layer{opacity:1}
 .mobile-motion .hero.ready .stage{isolation:isolate}
 .mobile-motion .hero .ground{transform-origin:center bottom}
 .mobile-motion .hero [data-k=mtn]{--end:translateY(6%) scale(1.04)}
