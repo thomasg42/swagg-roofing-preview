@@ -240,18 +240,18 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
   <div class="stage">
     <picture class="first" aria-hidden="true"><source media="(max-width:899px) and (orientation:portrait)" srcset="img/first-m.webp"><img src="img/first.webp" alt="" fetchpriority="high"></picture>
     <canvas role="img" aria-label="A Bozeman home glowing at dusk in fresh snow, the Bridger Range behind it"></canvas>
-    <img class="layer" data-k="sky" src="img/h0.webp" alt="">
-    <img class="layer" data-k="mtn" src="img/h1.webp" alt="">
-    <img class="layer ground" data-k="hills" src="img/h2.webp" alt="">
-    <img class="layer ground" data-k="forest" src="img/h3.webp" alt="">
+    <img class="layer" data-k="sky" data-src="img/h0.webp" alt="">
+    <img class="layer" data-k="mtn" data-src="img/h1.webp" alt="">
+    <img class="layer ground" data-k="hills" data-src="img/h2.webp" alt="">
+    <img class="layer ground" data-k="forest" data-src="img/h3.webp" alt="">
     <div class="hero-copy">
       <div class="eyebrow">Bozeman roofers since 2019</div>
       <h1>Your roof hides a lot. We show you all of it.</h1>
       <p class="lead">Snow, ice and Chinook wind work on your roof where you can't see. Swagg puts it in front of you, photo by photo.</p>
     </div>
-    <img class="layer ground" data-k="house" src="img/h4.webp" alt="A Bozeman home glowing at dusk in fresh snow, the Bridger Range behind it">
-    <img class="layer" data-k="pines" src="img/h5.webp" alt="">
-    <img class="layer" data-k="snow" src="img/h6.webp" alt="">
+    <img class="layer ground" data-k="house" data-src="img/h4.webp" alt="A Bozeman home glowing at dusk in fresh snow, the Bridger Range behind it">
+    <img class="layer" data-k="pines" data-src="img/h5.webp" alt="">
+    <img class="layer" data-k="snow" data-src="img/h6.webp" alt="">
     <div class="cue">Scroll</div>
   </div>
 </section>
@@ -276,12 +276,12 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
       <p>Most homeowners never see it. Keep scrolling and we'll take it apart for you.</p>
     </div>
     <div class="stack" id="stack">
-      <img class="piece" src="img/c1.webp" alt="Roof rafters with insulation">
-      <img class="piece" src="img/c2.webp" alt="Plywood roof deck">
-      <img class="piece" src="img/c3.webp" alt="Ice and water shield membrane">
-      <img class="piece" src="img/c4.webp" alt="Synthetic underlayment">
-      <img class="piece" src="img/c5.webp" alt="Metal drip edge and seamless gutters">
-      <img class="piece" src="img/c6.webp" alt="Architectural asphalt shingles with ridge cap">
+      <img class="piece" loading="lazy" src="img/c1.webp" alt="Roof rafters with insulation">
+      <img class="piece" loading="lazy" src="img/c2.webp" alt="Plywood roof deck">
+      <img class="piece" loading="lazy" src="img/c3.webp" alt="Ice and water shield membrane">
+      <img class="piece" loading="lazy" src="img/c4.webp" alt="Synthetic underlayment">
+      <img class="piece" loading="lazy" src="img/c5.webp" alt="Metal drip edge and seamless gutters">
+      <img class="piece" loading="lazy" src="img/c6.webp" alt="Architectural asphalt shingles with ridge cap">
       <div class="tag"><b>Rafters</b><span>Your home's frame. Everything sits on these.</span></div>
       <div class="tag"><b>Roof deck</b><span>The plywood every other layer is fastened to.</span></div>
       <div class="tag"><b>Ice &amp; water shield</b><span>Seals the eaves, where ice dams push meltwater back uphill.</span></div>
@@ -390,11 +390,21 @@ html:has(.static){scroll-behavior:auto;scroll-padding-top:66px}
     hero.classList.add('ready');
   }
   if(ctx&&layers.every(function(img){return img.decode;})){
-    Promise.all(layers.map(function(img){return img.decode();}).concat(rightPine.decode())).then(function(){
-      loaded=true;
-      frame();
-      canvas.addEventListener('contextrestored',function(){lastProgress=-1;req();});
-    }).catch(function(){loaded=false;hero.classList.remove('composing','ready');});
+    // The heavy layers start only once the light first picture is on screen, so nothing competes with it.
+    var started=false;
+    var start=function(){
+      if(started)return;started=true;
+      layers.concat(rightPine).forEach(function(img){img.src=img.getAttribute('data-src');});
+      document.querySelectorAll('.piece').forEach(function(img){img.loading='eager';}); // the roof pieces wait their turn too
+      Promise.all(layers.concat(rightPine).map(function(img){return img.decode();})).then(function(){
+        loaded=true;
+        frame();
+        canvas.addEventListener('contextrestored',function(){lastProgress=-1;req();});
+      }).catch(function(){loaded=false;}); // a failed layer leaves the first picture up
+    };
+    var after=function(){requestAnimationFrame(function(){setTimeout(start,60);});};
+    hero.querySelector('.first img').decode().then(after,after);
+    setTimeout(start,6000);
   }else hero.classList.remove('composing');
   if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target);}});},{threshold:.3});cards.forEach(function(c){io.observe(c);});}else{cards.forEach(function(c){c.classList.add('in');});}
 
